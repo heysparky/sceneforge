@@ -1,0 +1,39 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  hard-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bash scripts/check.sh
+
+  release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches version and assets are attached
+        run: |
+          tag=$(jq -r '.release.tag_name' "$GITHUB_EVENT_PATH")
+          version=$(jq -r '.version' module.json)
+          fail=0
+          case "$tag" in v*) echo "FAIL: tag $tag must not start with v"; fail=1;; esac
+          [ "$tag" = "$version" ] || { echo "FAIL: tag $tag does not match module.json version $version"; fail=1; }
+          for asset in module.json module.zip; do
+            jq -e --arg a "$asset" '[.release.assets[].name] | index($a)' "$GITHUB_EVENT_PATH" >/dev/null \
+              || { echo "FAIL: release is missing $asset"; fail=1; }
+          done
+          [ "$fail" -eq 0 ] && echo "Release $tag looks right."
+          exit "$fail"

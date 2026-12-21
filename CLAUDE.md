@@ -4,10 +4,10 @@
 
 SceneForge is a Foundry VTT v14 module. See `FOUNDRY_V14_MODULE_GUIDE.md` for verified v14 API patterns, pitfalls, and conventions — read it before writing any module code.
 
-## Non-negotiable constraints
+## Constraints
 
-- No external dependencies — vanilla JS + Foundry APIs only. No npm, no build step.
-- No polling — all updates via Foundry hooks and sockets.
+- Vanilla JS and Foundry APIs only, with no npm and no build step, so the module loads straight from the repo.
+- No polling; react to Foundry hooks and sockets so every client stays in sync without extra load.
 - One source of truth — all scene state in `scene.flags.sceneforge`. One document write per state change.
 - GM is the authority — players send socket requests; GM client validates and writes.
 - SceneForge scenes occupy an adjustable inner canvas rectangle. Bounds are stored as percentages in `scene.flags.sceneforge.sceneBounds` (no flag = a centered 1140×890px box, `DEFAULT_SIZE` in `core/renderer.js`, shrunk to fit small windows; sized so six roster characters show without scrolling). GMs can drag the edge handles to reposition — a move-icon toggle in the bottom-right corner of the scene reveals them. Writing to the scene flag broadcasts the new bounds to all clients via `updateScene`.
@@ -16,9 +16,11 @@ SceneForge is a Foundry VTT v14 module. See `FOUNDRY_V14_MODULE_GUIDE.md` for ve
 
 Edit `.js`, `.html`, and `.css` files directly, then reload the module in Foundry (Module Management → Reload) or F5 for JS changes. No build step.
 
-Testing happens in a running Foundry v14 instance. Zero console errors is a hard requirement.
+Testing happens in a running Foundry v14 instance, and a change is done only when the console shows no errors.
 
-**Git:** The user makes all commits. Never run `git commit` (or `push`, `tag`, or create releases) — leave changes uncommitted and summarize what changed so the user can commit it.
+Run `bash scripts/check.sh` before handing work back. CI runs the same checks on every push and pull request; see the script for what they cover.
+
+The user makes all commits, pushes, tags and releases, so leave changes uncommitted and summarize what changed. `.claude/settings.json` blocks those commands, and also blocks edits to `.claude/`, `.github/` and `scripts/check.sh` so the checks stay as the user set them.
 
 ## File layout
 
@@ -97,9 +99,9 @@ To show more system-specific fields, extend `sheetSummary()` in `scenes/roster/s
 
 - Change `manifest` in `module.json` from the raw GitHub URL to the release URL (only when ready to share broadly — the release URL 404s until a release exists):
   `https://github.com/heysparky/sceneforge/releases/latest/download/module.json`
-- Create a GitHub Release tagged exactly with the `version` (e.g. `0.1.0`, no `v` prefix), with `module.json` and `module.zip` attached
+- Create a GitHub Release tagged with the `version` (e.g. `0.1.0`), with `module.json` and `module.zip` attached; CI fails the release if the tag or assets are wrong
 - After the release is published, confirm the README's install URL works and remove the TODO comment above it in `README.md`
-- For each later release: bump `version` and the version in the `download` URL together
+- For each later release: bump `version` and the version in the `download` URL together (CI checks they match)
 
 ## Socket envelope
 
@@ -109,7 +111,7 @@ To show more system-specific fields, extend `sheetSummary()` in `scenes/roster/s
 
 Current implemented actions: `claim`, `release` (no namespace prefix — kept flat for simplicity).
 
-**Critical:** `module.json` must declare `"socket": true` or the Foundry server silently drops all emissions. Requires a full server restart (not just F5) to take effect after changing module.json.
+`module.json` keeps `"socket": true`, because without it the Foundry server silently drops every socket message. Changing module.json needs a full server restart, not just F5.
 
 ## Strings
 
@@ -119,7 +121,7 @@ All user-facing text lives in `lang/en.json` (scene type labels are i18n keys to
 
 The user is sensitive to UI that reads as generic or AI-generated. Keep the roster deliberate:
 
-- **Tokens only.** Roster colors, fonts, sizes and spacing come from `--sf-*` variables (one type scale, one spacing scale). No raw hex values or one-off px font sizes in component rules.
+- **Tokens only.** Roster colors, fonts, sizes and spacing come from `--sf-*` variables (one type scale, one spacing scale), so themes can restyle everything in one place.
 - **Show each state once.** A tile shows its state in exactly one way: the ring for focus, a band for yours, grayscale for taken, dimming for locked. No badges, status dots or glows layered on top.
 - **One solid action per view.** Everything else is a quiet text control (`.sf-quiet`). Never use disabled buttons as labels; say it in a sentence instead.
 - **Copy talks to people, not about the interface.** No instructional subtitles. Prefer "Play Aurum" or "Player 4 is playing Slammer" over "Claim" or "Taken".

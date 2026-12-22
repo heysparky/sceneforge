@@ -1,3 +1,4 @@
+// Draggable edge handles that let a GM resize the scene area.
 let _layoutMode = false;
 
 export function injectHandles(el, scene) {

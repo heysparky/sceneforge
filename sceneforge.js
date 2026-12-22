@@ -1,3 +1,4 @@
+// Module entry point: wires SceneForge into Foundry's init and ready hooks.
 import { registerSettings } from './core/settings.js';
 import { initSocket } from './core/socket.js';
 import { registerType } from './core/registry.js';

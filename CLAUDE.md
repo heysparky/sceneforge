@@ -22,6 +22,14 @@ Run `bash scripts/check.sh` before handing work back. CI runs the same checks on
 
 Commit to a branch, push it by name (`git push -u origin <branch>`) and open a pull request, so the user can review and test each change before it reaches `main`. The user does all merges, tags and releases. `.claude/settings.json` blocks the usual commands for those and for pushing to `main`; a command it happens to miss is still off limits. It also blocks edits to `.claude/`, `.github/` and `scripts/check.sh` so the checks stay as the user set them.
 
+Deploys to the user's live Foundry server are automatic (`.github/workflows/deploy.yml`), so never ask the user to deploy or press **Run workflow** to test a PR:
+
+- Opening or updating a PR puts its branch on the server once the checks pass. A PR with merge conflicts doesn't deploy until they're fixed.
+- Merging deploys `main`. Closing without merging puts `main` back, unless the server is showing another open PR.
+- The server shows one version at a time and the latest deploy wins, so say so if another PR is open.
+
+After pushing, tell the user what to try in Foundry once the deploy finishes. They need to refresh Foundry, or restart the server if `module.json` changed.
+
 ## File layout
 
 ```

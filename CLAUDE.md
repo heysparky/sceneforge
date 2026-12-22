@@ -20,7 +20,7 @@ Testing happens in a running Foundry v14 instance, and a change is done only whe
 
 Run `bash scripts/check.sh` before handing work back. CI runs the same checks on every push and pull request; see the script for what they cover.
 
-The user makes all commits, pushes, tags and releases, so leave changes uncommitted and summarize what changed. `.claude/settings.json` blocks those commands, and also blocks edits to `.claude/`, `.github/` and `scripts/check.sh` so the checks stay as the user set them.
+Commit to a branch, push it by name (`git push -u origin <branch>`) and open a pull request, so the user can review and test each change before it reaches `main`. The user does all merges, tags and releases. `.claude/settings.json` blocks the usual commands for those and for pushing to `main`; a command it happens to miss is still off limits. It also blocks edits to `.claude/`, `.github/` and `scripts/check.sh` so the checks stay as the user set them.
 
 ## File layout
 

@@ -30,7 +30,7 @@ if [ -n "$polls" ]; then err "setInterval found (no polling; use hooks and socke
 
 # Every JS file parses.
 while IFS= read -r f; do
-  node --check "$f" 2>&1 || err "syntax error in $f"
+  node --input-type=module --check < "$f" 2>&1 || err "syntax error in $f"
 done < <(files '*.js')
 
 # module.json: socket on; download URL version matches version.

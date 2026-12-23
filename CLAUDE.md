@@ -6,6 +6,7 @@ SceneForge is a Foundry VTT v14 module. See `FOUNDRY_V14_MODULE_GUIDE.md` for ve
 
 ## Constraints
 
+- Docs stay in three files: `README.md` (for people), this file (how SceneForge works, and its rules) and `FOUNDRY_V14_MODULE_GUIDE.md` (how Foundry works). Update these instead of adding new `.md` files, so nothing goes stale in a corner.
 - Vanilla JS and Foundry APIs only, with no npm and no build step, so the module loads straight from the repo.
 - No polling; react to Foundry hooks and sockets so every client stays in sync without extra load.
 - One source of truth — all scene state in `scene.flags.sceneforge`. One document write per state change.
@@ -96,6 +97,8 @@ The same template actor can be claimed independently in different roster scenes.
 
 On claim: GM sets `user.color` to the character's token ring color (Dice So Nice) and `user.character` to the clone actor ID (shows in Player Configuration).
 On release/kick/clone deletion: `user.character` is cleared to null. Deleting a clone actor from the sidebar triggers `deleteActor` hook → searches all scenes' `roster.claims` for the cloneId → `applyRelease` on the GM client.
+
+The roster assigns one character per player and cleans up after them, by design: releasing or switching characters deletes the player's clone.
 
 Folder guard: `sourceFolder` and `destFolder` must be different (enforced at scene creation and in Edit Roster save). If the same folder is selected, an error toast fires and the operation is aborted.
 

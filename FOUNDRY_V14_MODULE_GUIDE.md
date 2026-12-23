@@ -1,7 +1,7 @@
 # Foundry VTT v14 Module Development Reference
 
 This document captures verified best practices for Foundry VTT v14 (tested against v14.361).
-Intended as a foundation document for any new module — feed it to Claude Code at the start of a session.
+Read it before writing module code. This is the repo's one Foundry reference, so add new findings here instead of starting another file.
 
 ---
 
@@ -247,10 +247,8 @@ Foundry keeps this updated on every mousemove. Use it in click handlers instead 
 window.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
   const { x, y } = canvas.mousePosition; // already in world space
-  const size = canvas.grid.size;
-  const sx = Math.floor(x / size) * size;
-  const sy = Math.floor(y / size) * size;
-  canvas.scene.createEmbeddedDocuments('Token', [{ ...tokenData, x: sx, y: sy }]);
+  const point = canvas.tokens.getSnappedPoint({ x, y });
+  // ... use point
 }, { capture: true });
 ```
 
@@ -270,13 +268,19 @@ window.removeEventListener('mousedown', downFn, { capture: true });
 const texture = await PIXI.Assets.load(src).catch(() => null);
 ```
 
-**Grid snapping — use manual math, not `getSnappedPoint`**
-`canvas.grid.getSnappedPoint(point, options)` requires a `{mode}` second argument with no default, and `CONST.GRID_SNAPPING_MODES` may be absent in some builds. Simpler and more reliable:
+**Placing tokens — let Foundry do it**
+`canvas.tokens.placeTokens()` handles the preview, snapping on any grid, rotation and cancelling. It has not been tried in this module yet: `scenes/roster/TokenPlacer.js` still places tokens by hand.
 ```js
-const size = canvas.grid.size;
-const sx = Math.floor(x / size) * size;
-const sy = Math.floor(y / size) * size;
+const data = [];
+for (const actor of actors) {
+  const token = await actor.getTokenDocument({ level: canvas.level.id }, { parent: canvas.scene });
+  data.push(token.toObject());
+}
+const placed = await canvas.tokens.placeTokens(data); // [] if cancelled
 ```
+
+**Grid snapping — ask the layer, don't do the math**
+`Math.floor(x / size) * size` is only right on a square grid. `canvas.tokens.getSnappedPoint({ x, y })` uses the scene's own grid. The lower-level `canvas.grid.getSnappedPoint(point, { mode })` needs a mode from `CONST.GRID_SNAPPING_MODES`.
 
 **Ghost cursors — use HTML elements, not PIXI sprites**
 PIXI.Assets caches textures aggressively; a PIXI sprite ghost can show a stale texture from a previous call. An HTML `div` with `background-image` always reflects the current value:
@@ -321,25 +325,11 @@ Setting `width`/`height` via a CSS class on a `div` appended to `document.body` 
 
 ## Module-level code and the Foundry API
 
-`foundry.applications.api`, `game`, `canvas`, `ui`, and all other Foundry globals are
-**NOT safe to access at ES module evaluation time**. Only access them inside functions
-called from `init` or later hooks.
+Reading classes from `foundry.*` at the top of a file is fine in v14, and this module does it (`const { DialogV2 } = foundry.applications.api;`).
 
-```js
-// ❌ WRONG — runs at import time, before Foundry initialises its API
-const { DialogV2 } = foundry.applications.api;
+`game`, `canvas` and `ui` are **not** ready at that point. Read them only inside functions called from `init` or later hooks.
 
-// ✅ CORRECT — runs when the function is called (after init/ready)
-export async function myFunction() {
-  const { DialogV2 } = foundry.applications.api;
-}
-```
-
-**Why this is dangerous:** a top-level access that throws cascades silently —
-the offending file fails to evaluate, every file that imports it (transitively) also fails,
-and your entry-point module never registers any hooks. No obvious error appears in the
-console; Foundry just silently skips your module. The symptom is that none of your code
-runs and Foundry's native handlers take over (which may themselves error in confusing ways).
+A top-level line that throws is hard to spot: that file fails to load, every file that imports it fails too, and none of the module's hooks register.
 
 ---
 
@@ -433,10 +423,11 @@ await scene.setFlag('yourmodule', 'roster', { ...roster, claims });
 // Treat null as "absent" everywhere you read claims
 ```
 
-Or use Foundry's deletion marker (actually removes the key):
+Or remove the key with v14's `ForcedDeletion` value. The older `-=` key prefix still works but is deprecated. This module uses the null-sentinel, so try this in a running world before relying on it:
 
 ```js
-await scene.update({ [`flags.yourmodule.roster.claims.-=${actorId}`]: null });
+const { ForcedDeletion } = foundry.data.operators;
+await scene.update({ [`flags.yourmodule.roster.claims.${actorId}`]: ForcedDeletion.create() });
 ```
 
 **Always spread before mutating** — never mutate the live flag object directly.
@@ -569,7 +560,7 @@ Checklist:
 
 | Pitfall | Fix |
 |---|---|
-| `delete obj[key]` before `setFlag` | Use null-sentinel or `-=` deletion marker |
+| `delete obj[key]` before `setFlag` | Use null-sentinel or a `ForcedDeletion` value |
 | Static import of ApplicationV2 subclass at boot | Dynamic import, cached |
 | Socket handler registered in `init` | Move to `ready` |
 | GM emits to socket and waits for response | Call handler directly |
@@ -583,7 +574,7 @@ Checklist:
 | `canvasReady` handler registered in `ready` misses hard-reload | `canvasReady` fires before `ready` in v14 — also call handler immediately if `canvas?.ready` |
 | `game.socket.emit` silently dropped, GM never receives messages | Add `"socket": true` to `module.json` and restart the Foundry server |
 | Suppressing `#board` before `canvasReady` | Prevents PIXI from initialising; `canvasReady` never fires. Suppress only inside your `canvasReady` handler. |
-| Top-level `foundry.*` / `game.*` access in a module file | Move inside a function — top-level access at import time silently kills the entire module chain |
+| Top-level `game` / `canvas` / `ui` access in a module file | Move inside a function — they are not ready at import time, and the error stops the whole module chain (top-level `foundry.*` is fine) |
 | DialogV2 button with no callback | Always add `callback: () => null` — no-callback buttons resolve to the action string (truthy) |
 | DialogV2 OK/Create callback returning `null` or falsy | Resolves to the action string, not `null` — always return an object; validate fields after the dialog closes |
 | `if (!result) return` after `DialogV2.wait` | Doesn't catch action strings — use `if (!result \|\| typeof result !== 'object') return` |
